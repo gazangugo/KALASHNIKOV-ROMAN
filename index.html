@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Банан: Побег от Метеоритов</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            background-color: #2c3e50;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            color: white;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            aspect-ratio: 16/9;
+            background: #87CEEB;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 10px;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            padding: 5px;
+        }
+
+        .score-board {
+            font-size: 24px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 2px 2px 0 #000;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        .lives-board {
+            font-size: 24px;
+            color: #ff4757;
+            text-shadow: 2px 2px 0 #000;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        .message-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 32px;
+            color: #fff;
+            text-align: center;
+            margin-bottom: 10px;
+            text-shadow: 3px 3px 0 #ff4500;
+        }
+
+        p.instruction {
+            font-size: 18px;
+            text-align: center;
+            margin-bottom: 20px;
+            max-width: 80%;
+            line-height: 1.4;
+        }
+
+        button.restart-btn {
+            background: #FFD700;
+            border: 4px solid #FFA500;
+            color: #d35400;
+            font-size: 24px;
+            font-weight: bold;
+            padding: 15px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #c0392b;
+            transition: transform 0.1s;
+        }
+
+        button.restart-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #c0392b;
+        }
+
+        #controls {
+            width: 100%;
+            max-width: 800px;
+            height: 120px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 10px;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            color: white;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            transition: background 0.1s;
+        }
+
+        .btn:active, .btn.pressed {
+            background: rgba(255, 215, 0, 0.6);
+            transform: scale(0.95);
+        }
+
+        .btn-jump {
+            width: 100px;
+            height: 100px;
+            background: rgba(46, 204, 113, 0.4);
+            border-color: #2ecc71;
+        }
+        
+        @media (max-height: 500px) {
+            #controls { height: 80px; }
+            .btn { width: 60px; height: 60px; font-size: 20px; }
+            .btn-jump { width: 70px; height: 70px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui-layer">
+            <div class="hud-top">
+                <div class="score-board">Купюры: $<span id="scoreVal">0</span></div>
+                <div class="lives-board">Жизни: <span id="livesVal">❤️❤️❤️</span></div>
+            </div>
+            
+            <div id="overlay" class="message-overlay">
+                <h1 id="msg-title">Банан: Побег</h1>
+                <p class="instruction" id="msg-text">
+                    Привет! Ты — Банан.<br>
+                    С неба падают метеориты!<br>
+                    Добеги до ЗЕЛЕНОГО ПОРТАЛА в конце!<br>
+                    Собери деньги по пути.
+                </p>
+                <button class="restart-btn" onclick="startGame()">ИГРАТЬ</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="controls">
+        <div class="control-group">
+            <div class="btn" id="btn-left">⬅️</div>
+            <div class="btn" id="btn-right">➡️</div>
+        </div>
+        <div class="control-group">
+            <div class="btn btn-jump" id="btn-jump">🦘</div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ИГРА "БАНАН И ПАДАЮЩИЕ МЕТЕОРИТЫ"
+ * С финальной анимацией
+ */
+
+const CANVAS_WIDTH = 800;
+const CANVAS_HEIGHT = 450;
+const GRAVITY = 1800; 
+const JUMP_FORCE = -750;
+const MOVE_SPEED = 320;
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('scoreVal');
+const livesEl = document.getElementById('livesVal');
+const overlay = document.getElementById('overlay');
+const msgTitle = document.getElementById('msg-title');
+const msgText = document.getElementById('msg-text');
+const restartBtn = document.querySelector('.restart-btn');
+
+let lastTime = 0;
+let gameRunning = false;
+let shakeDuration = 0;
+
+const input = {
+    left: false,
+    right: false,
+    jump: false
+};
+
+let player;
+let platforms = [];
+let items = [];
+let clouds = [];
+let meteorites = []; 
+let cameraX = 0;
+let score = 0;
+let lives = 3;
+let gameState = 'START'; // START, PLAYING, CUTSCENE, WIN, LOSE
+let nextMeteoriteTime = 0; 
+
+// Переменные для анимации
+let cutsceneTimer = 0;
+let finishPortalX = 0;
+
+class Player {
+    constructor() {
+        this.width = 40;
+        this.height = 50;
+        this.x = 100;
+        this.y = 200;
+        this.vx = 0;
+        this.vy = 0;
+        this.onGround = false;
+        this.facingRight = true;
+        this.eyeOffset = 0;
+        this.invulnerable = false;
+        this.invulnerableTime = 0;
+        this.blinkTimer = 0;
+    }
+
+    update(dt) {
+        if (this.invulnerable) {
+            this.invulnerableTime -= dt;
+            this.blinkTimer += dt * 10;
+            if (this.invulnerableTime <= 0) this.invulnerable = false;
+        }
+
+        if (input.right) {
+            this.vx = MOVE_SPEED;
+            this.facingRight = true;
+        } else if (input.left) {
+            this.vx = -MOVE_SPEED;
+            this.facingRight = false;
+        } else {
+            this.vx = 0;
+        }
+
+        if (input.jump && this.onGround) {
+            this.vy = JUMP_FORCE;
+            this.onGround = false;
+        }
+
+        this.vy += GRAVITY * dt;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+
+        this.onGround = false;
+        for (let plat of platforms) {
+            if (
+                this.x < plat.x + plat.w &&
+                this.x + this.width > plat.x &&
+                this.y + this.height >= plat.y &&
+                this.y + this.height <= plat.y + plat.h + 20 &&
+                this.vy >= 0
+            ) {
+                this.y = plat.y - this.height;
+                this.vy = 0;
+                this.onGround = true;
+            }
+        }
+
+        if (this.y > CANVAS_HEIGHT + 100) gameOver(false);
+        this.eyeOffset = Math.random() * 2;
+    }
+
+    draw(ctx) {
+        if (this.invulnerable && Math.floor(this.blinkTimer) % 2 === 0) return;
+
+        ctx.fillStyle = '#FFD700';
+        ctx.save();
+        ctx.translate(this.x + this.width/2, this.y + this.height/2);
+        if (!this.facingRight) ctx.scale(-1, 1);
+        
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2); 
+        ctx.fill();
+        ctx.strokeStyle = '#DAA520';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(5, -5, 6, 0, Math.PI * 2);
+        ctx.arc(-5, -5, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'black';
+        ctx.beginPath();
+        ctx.arc(5 + this.eyeOffset, -5, 2, 0, Math.PI * 2);
+        ctx.arc(-5 + this.eyeOffset, -5, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#330000';
+        ctx.beginPath();
+        ctx.ellipse(0, 10, 4, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+    
+    takeDamage() {
+        if (this.invulnerable) return;
+        lives--;
+        updateLivesDisplay();
+        shakeDuration = 0.5; 
+        if (lives <= 0) {
+            gameOver(false);
+        } else {
+            this.invulnerable = true;
+            this.invulnerableTime = 2.0;
+            this.vy = -200; 
+        }
+    }
+}
+
+class Meteorite {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.radius = 25;
+        this.vx = -50;
+        this.vy = 200;
+        this.active = true;
+    }
+
+    update(dt) {
+        this.vy += GRAVITY * 0.8 * dt;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        if (this.y > CANVAS_HEIGHT + 100 || this.x < cameraX - 200) this.active = false;
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.fillStyle = 'rgba(255, 69, 0, 0.8)';
+        ctx.beginPath();
+        ctx.moveTo(-15, -20);
+        ctx.lineTo(0, -60 - Math.random()*20);
+        ctx.lineTo(15, -20);
+        ctx.fill();
+
+        ctx.fillStyle = '#555';
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#333';
+        ctx.beginPath();
+        ctx.arc(-5, -5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = 'red';
+        ctx.restore();
+    }
+}
+
+// Класс для анимации метеорита в конце
+class FinalMeteorite {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.vy = 0;
+        this.active = true;
+    }
+    update(dt) {
+        this.vy += 1000 * dt;
+        this.y += this.vy * dt;
+    }
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.fillStyle = '#333';
+        ctx.beginPath();
+        ctx.arc(0, 0, 80, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = 'orange';
+        ctx.beginPath();
+        ctx.arc(0, 0, 70, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+class Platform {
+    constructor(x, y, w, h) {
+        this.x = x; this.y = y; this.w = w; this.h = h;
+    }
+    draw(ctx) {
+        ctx.fillStyle = '#2ecc71';
+        ctx.fillRect(this.x, this.y, this.w, 10);
+        ctx.fillStyle = '#8B4513';
+        ctx.fillRect(this.x, this.y + 10, this.w, this.h - 10);
+    }
+}
+
+class Item {
+    constructor(x, y) {
+        this.x = x; this.y = y; this.collected = false; this.angle = 0;
+    }
+    update(dt) { this.angle += 5 * dt; }
+    draw(ctx) {
+        if (this.collected) return;
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.fillStyle = '#27ae60';
+        ctx.fillRect(-10, -6, 20, 12);
+        ctx.fillStyle = '#fff';
+        ctx.font = '10px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('$', 0, 0);
+        ctx.restore();
+    }
+}
+
+class Cloud {
+    constructor() {
+        this.x = Math.random() * CANVAS_WIDTH * 2;
+        this.y = Math.random() * (CANVAS_HEIGHT / 2);
+        this.speed = 10 + Math.random() * 20;
+        this.size = 0.5 + Math.random() * 0.5;
+    }
+    update(dt) {
+        this.x -= this.speed * dt;
+        if (this.x < -100) this.x = CANVAS_WIDTH + 100;
+    }
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.scale(this.size, this.size);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.arc(40, 0, 40, 0, Math.PI * 2);
+        ctx.arc(80, 0, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function updateLivesDisplay() {
+    let hearts = "";
+    for(let i=0; i<lives; i++) hearts += "❤️";
+    livesEl.innerText = hearts;
+}
+
+function spawnMeteorite() {
+    let spawnX = cameraX + 400 + Math.random() * 600;
+    meteorites.push(new Meteorite(spawnX, -100));
+}
+
+function initLevel() {
+    score = 0;
+    lives = 3;
+    scoreEl.innerText = score;
+    updateLivesDisplay();
+    cameraX = 0;
+    shakeDuration = 0;
+    nextMeteoriteTime = 2;
+    
+    player = new Player();
+    meteorites = [];
+    platforms = [];
+    items = [];
+    
+    platforms.push(new Platform(0, 350, 400, 100));
+
+    let currentX = 400;
+    let currentY = 350;
+    
+    // Генерация уровня
+    for (let i = 0; i < 50; i++) {
+        let gap = 80 + Math.random() * 100;
+        let width = 150 + Math.random() * 200;
+        let heightChange = (Math.random() - 0.5) * 150;
+        
+        currentX += gap;
+        currentY += heightChange;
+        if (currentY < 100) currentY = 150;
+        if (currentY > 400) currentY = 350;
+
+        platforms.push(new Platform(currentX, currentY, width, 500));
+
+        if (Math.random() > 0.85) {
+            let itemY = currentY - 50 - Math.random() * 100;
+            if (Math.random() > 0.5) itemY = currentY - 30;
+            items.push(new Item(currentX + width/2, itemY));
+        }
+    }
+
+    // Финишная зона
+    finishPortalX = currentX + 300;
+    platforms.push(new Platform(finishPortalX, 350, 600, 100));
+    
+    clouds = [];
+    for(let i=0; i<10; i++) clouds.push(new Cloud());
+}
+
+function resetGame() {
+    initLevel();
+    gameState = 'PLAYING';
+    overlay.classList.add('hidden');
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+    resetGame();
+}
+
+function startCutscene() {
+    gameState = 'CUTSCENE';
+    cutsceneTimer = 0;
+    // Останавливаем игрока
+    player.vx = 0;
+    player.vy = 0;
+}
+
+function gameOver(win) {
+    gameRunning = false;
+    gameState = win ? 'WIN' : 'LOSE';
+    overlay.classList.remove('hidden');
+    
+    if (win) {
+        // Этот текст показывается только если игрок пережил анимацию (но в нашем случае анимация = конец)
+        msgTitle.innerText = "ПОБЕДА?";
+        msgText.innerHTML = `Ты добрался до финиша!`;
+    } else {
+        msgTitle.innerText = "ОЙ-ОЙ!";
+        msgTitle.style.color = "#e74c3c";
+        msgText.innerHTML = lives <= 0 ? `Метеорит попал в тебя!` : `Ты упал!`;
+        msgText.innerHTML += `<br>Собрано: $${score}`;
+    }
+    restartBtn.innerText = "ЗАНОВО";
+}
+
+function gameLoop(timestamp) {
+    if (!gameRunning && gameState !== 'PLAYING' && gameState !== 'CUTSCENE') return;
+
+    let dt = (timestamp - lastTime) / 1000;
+    lastTime = timestamp;
+    if (dt > 0.1) dt = 0.1;
+
+    update(dt);
+    draw();
+
+    if (gameState === 'PLAYING' || gameState === 'CUTSCENE') {
+        requestAnimationFrame(gameLoop);
+    }
+}
+
+let finalMeteoriteObj = null;
+
+function update(dt) {
+    if (gameState === 'PLAYING') {
+        player.update(dt);
+        
+        nextMeteoriteTime -= dt;
+        if (nextMeteoriteTime <= 0) {
+            spawnMeteorite();
+            nextMeteoriteTime = 1.5 + Math.random() * 1.5;
+        }
+
+        for (let i = meteorites.length - 1; i >= 0; i--) {
+            let m = meteorites[i];
+            m.update(dt);
+            let dx = (player.x + player.width/2) - m.x;
+            let dy = (player.y + player.height/2) - m.y;
+            if (Math.sqrt(dx*dx + dy*dy) < m.radius + 20) {
+                player.takeDamage();
+                m.active = false;
+            }
+            if (!m.active) meteorites.splice(i, 1);
+        }
+
+        items.forEach(item => {
+            item.update(dt);
+            if (!item.collected) {
+                let dx = (player.x + player.width/2) - item.x;
+                let dy = (player.y + player.height/2) - item.y;
+                if (Math.sqrt(dx*dx + dy*dy) < 30) {
+                    item.collected = true;
+                    score += 15;
+                    scoreEl.innerText = score;
+                }
+            }
+        });
+
+        // Проверка финиша
+        if (player.x > finishPortalX + 100) {
+            startCutscene();
+        }
+
+        clouds.forEach(cloud => cloud.update(dt));
+        let targetCamX = player.x - 200;
+        if (targetCamX < 0) targetCamX = 0;
+        cameraX += (targetCamX - cameraX) * 0.1;
+        
+        if (shakeDuration > 0) shakeDuration -= dt;
+    } 
+    else if (gameState === 'CUTSCENE') {
+        cutsceneTimer += dt;
+        
+        // Логика анимации
+        // 1. Камера едет к финишу (finishPortalX + 200)
+        let targetCam = finishPortalX + 100;
+        cameraX += (targetCam - cameraX) * 0.05;
+
+        // 2. На 2-й секунде появляется метеорит над домом
+        if (cutsceneTimer > 2 && !finalMeteoriteObj) {
+            finalMeteoriteObj = new FinalMeteorite(finishPortalX + 300, -200);
+        }
+
+        // 3. Метеорит падает
+        if (finalMeteoriteObj) {
+            finalMeteoriteObj.update(dt);
+            // Удар о землю
+            if (finalMeteoriteObj.y > 300 && finalMeteoriteObj.active) {
+                finalMeteoriteObj.active = false;
+                shakeDuration = 1.0; // Сильная тряска
+            }
+        }
+
+        // 4. Конец анимации через 6 секунд
+        if (cutsceneTimer > 6) {
+            gameOver(true); // Показываем экран конца
+            msgTitle.innerText = "КОНЕЦ ИГРЫ";
+            msgText.innerHTML = "Дом разрушен...<br>Китаец выжил и злится!";
+        }
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    ctx.save();
+    
+    if (shakeDuration > 0) {
+        let shakeX = (Math.random() - 0.5) * 20;
+        let shakeY = (Math.random() - 0.5) * 20;
+        ctx.translate(shakeX, shakeY);
+    }
+
+    ctx.translate(-cameraX, 0);
+
+    // Рисуем мир
+    clouds.forEach(cloud => cloud.draw(ctx));
+    platforms.forEach(plat => plat.draw(ctx));
+    items.forEach(item => item.draw(ctx));
+    meteorites.forEach(m => m.draw(ctx));
+    
+    // Рисуем финишный портал
+    ctx.fillStyle = 'rgba(46, 204, 113, 0.5)';
+    ctx.fillRect(finishPortalX, 0, 10, CANVAS_HEIGHT);
+    ctx.fillStyle = '#fff';
+    ctx.font = '20px Arial';
+    ctx.fillText("ФИНИШ", finishPortalX - 20, 100);
+
+    // Рисуем игрока (если не конец игры)
+    if (gameState !== 'LOSE') player.draw(ctx);
+
+    // --- АНИМАЦИЯ ФИНАЛА ---
+    if (gameState === 'CUTSCENE') {
+        // Рисуем дом китайца
+        let houseX = finishPortalX + 250;
+        let houseY = 250;
+        
+        // Дом исчезает после удара метеорита (примерно на 4.5 сек таймера)
+        let houseDestroyed = finalMeteoriteObj && !finalMeteoriteObj.active;
+
+        if (!houseDestroyed) {
+            // Стены
+            ctx.fillStyle = '#e74c3c'; // Красный дом
+            ctx.fillRect(houseX, houseY, 100, 100);
+            // Крыша
+            ctx.fillStyle = '#f1c40f';
+            ctx.beginPath();
+            ctx.moveTo(houseX - 10, houseY);
+            ctx.lineTo(houseX + 50, houseY - 50);
+            ctx.lineTo(houseX + 110, houseY);
+            ctx.fill();
+            // Дверь
+            ctx.fillStyle = '#333';
+            ctx.fillRect(houseX + 35, houseY + 60, 30, 40);
+        } else {
+            // Обломки дома
+            ctx.fillStyle = '#555';
+            ctx.fillRect(houseX, houseY + 80, 100, 20);
+            ctx.fillRect(houseX + 20, houseY + 60, 30, 30);
+        }
+
+        // Рисуем Метеорит финала
+        if (finalMeteoriteObj) finalMeteoriteObj.draw(ctx);
+
+        // Рисуем Китайца (появляется после взрыва)
+        if (houseDestroyed && cutsceneTimer > 5) {
+            let chinX = houseX + 50;
+            let chinY = houseY + 80;
+            
+            // Тело
+            ctx.fillStyle = '#f39c12';
+            ctx.beginPath();
+            ctx.arc(chinX, chinY, 15, 0, Math.PI*2); // Голова
+            ctx.fill();
+            
+            // Пистолет
+            ctx.fillStyle = 'black';
+            ctx.fillRect(chinX, chinY - 5, 20, 5); // Дуло
+            
+            // Выстрел (вспышка)
+            if (Math.floor(cutsceneTimer * 10) % 2 === 0) {
+                ctx.fillStyle = 'yellow';
+                ctx.beginPath();
+                ctx.arc(chinX + 25, chinY - 2, 5, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+    }
+
+    ctx.restore();
+}
+
+// Управление
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp') input.jump = true;
+    if(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+    if (e.code === 'Space' || e.code === 'ArrowUp') input.jump = false;
+});
+
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+const btnJump = document.getElementById('btn-jump');
+
+function setupTouch(btn, key) {
+    const startHandler = (e) => { e.preventDefault(); input[key] = true; btn.classList.add('pressed'); };
+    const endHandler = (e) => { e.preventDefault(); input[key] = false; btn.classList.remove('pressed'); };
+    btn.addEventListener('pointerdown', startHandler);
+    btn.addEventListener('pointerup', endHandler);
+    btn.addEventListener('pointerleave', endHandler);
+    btn.addEventListener('touchstart', startHandler, {passive: false});
+    btn.addEventListener('touchend', endHandler, {passive: false});
+}
+
+setupTouch(btnLeft, 'left');
+setupTouch(btnRight, 'right');
+setupTouch(btnJump, 'jump');
+
+canvas.width = CANVAS_WIDTH;
+canvas.height = CANVAS_HEIGHT;
+initLevel();
+draw();
+
+</script>
+</body>
+</html>
